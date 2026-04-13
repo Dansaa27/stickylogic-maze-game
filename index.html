@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maze Deal — Fishing Rod</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d0d1a;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px 16px 32px;
+      gap: 0;
+    }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .header h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #fff;
+    }
+    .header h1 span { color: #e94560; }
+    .header p {
+      color: #888;
+      font-size: 0.88rem;
+      margin-top: 4px;
+    }
+
+    /* ── Game wrapper ── */
+    #gameWrapper {
+      position: relative;
+      line-height: 0; /* remove gap under canvas */
+    }
+
+    canvas {
+      display: block;
+      border: 2px solid #1e1e3a;
+      border-radius: 6px;
+    }
+
+    /* ── Overlay ── */
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(13, 13, 26, 0.93);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 16px 20px;
+      text-align: center;
+      overflow: hidden;
+    }
+    #overlay h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+    #overlay .sub { color: #888; font-size: 0.8rem; line-height: 1.45; }
+    #overlay .win-price {
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: #00c9a7;
+      line-height: 1.1;
+    }
+    #overlay .win-savings { color: #aaa; font-size: 0.82rem; line-height: 1.4; }
+    #overlay .coupon {
+      background: #1a1a30;
+      border: 1px dashed #e94560;
+      border-radius: 6px;
+      padding: 10px 24px;
+      color: #fff;
+      width: 80%;
+      text-align: center;
+    }
+    #overlay .coupon .coupon-label {
+      display: block;
+      color: #e94560;
+      font-size: 0.7rem;
+      letter-spacing: 0;
+      margin-bottom: 6px;
+      line-height: 1;
+    }
+    #overlay .coupon .coupon-code {
+      display: block;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 3px;
+      line-height: 1;
+    }
+
+    .btn {
+      background: #e94560;
+      color: #fff;
+      border: none;
+      padding: 10px 28px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 2px;
+      transition: background 0.15s;
+    }
+    .btn:hover { background: #c73652; }
+
+    /* ── Price bar ── */
+    #priceSection {
+      width: 100%;
+      max-width: 468px;
+      margin-top: 14px;
+      background: #12122a;
+      border-radius: 10px;
+      padding: 14px 16px 12px;
+    }
+
+    .bar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: #666;
+      margin-bottom: 7px;
+    }
+
+    .bar-track {
+      height: 14px;
+      background: #1e1e3a;
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    #priceBarFill {
+      height: 100%;
+      width: 0%;
+      border-radius: 7px;
+      background: #00c9a7;
+      transition: background 0.4s;
+    }
+
+    #priceDisplay {
+      text-align: center;
+      font-size: 2.6rem;
+      font-weight: 800;
+      color: #00c9a7;
+      margin-top: 10px;
+      letter-spacing: -1px;
+      transition: color 0.4s;
+    }
+
+    .price-note {
+      text-align: center;
+      font-size: 0.76rem;
+      color: #555;
+      margin-top: 4px;
+    }
+
+    /* ── D-pad ── */
+    #dpad {
+      margin-top: 18px;
+      display: grid;
+      grid-template-areas:
+        ".    up   ."
+        "left .    right"
+        ".    down .";
+      gap: 6px;
+    }
+    .dpad-btn {
+      width: 52px;
+      height: 52px;
+      background: #1a1a30;
+      border: 1px solid #2a2a50;
+      border-radius: 8px;
+      color: #ccc;
+      font-size: 1.3rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.1s;
+    }
+    .dpad-btn:active { background: #e94560; color: #fff; }
+    #dUp    { grid-area: up; }
+    #dLeft  { grid-area: left; }
+    #dRight { grid-area: right; }
+    #dDown  { grid-area: down; }
+
+    .hint { font-size: 0.75rem; color: #444; margin-top: 12px; text-align: center; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>Maze <span>Deal</span></h1>
+    <p>Finish the maze — pay the price showing when you arrive</p>
+  </div>
+
+  <div id="gameWrapper">
+    <canvas id="mazeCanvas"></canvas>
+
+    <div id="overlay">
+      <h2>🎣 Score a Deal</h2>
+      <p class="sub">
+        Navigate the maze to reach the fishing rod.<br>
+        The price climbs the whole time — finish fast, pay less!
+      </p>
+      <button class="btn" id="startBtn">Start Game</button>
+    </div>
+  </div>
+
+  <div id="priceSection">
+    <div class="bar-labels"><span>$0</span><span>Your Price</span><span>$130</span></div>
+    <div class="bar-track"><div id="priceBarFill"></div></div>
+    <div id="priceDisplay">$0.00</div>
+    <div class="price-note">Retail price: $130.00</div>
+  </div>
+
+  <div id="dpad">
+    <button class="dpad-btn" id="dUp">▲</button>
+    <button class="dpad-btn" id="dLeft">◀</button>
+    <button class="dpad-btn" id="dRight">▶</button>
+    <button class="dpad-btn" id="dDown">▼</button>
+  </div>
+
+  <p class="hint">Arrow keys / WASD also work</p>
+
+<script>
+  // ── Config ──────────────────────────────────────────────────────────────────
+  const ROWS          = 13;
+  const COLS          = 13;
+  const CELL          = 36;           // px per cell
+  const RETAIL        = 130;          // USD
+  const RISE_SECS     = 75;           // seconds to climb from $0 → $130
+
+  // ── Canvas setup ────────────────────────────────────────────────────────────
+  const canvas = document.getElementById('mazeCanvas');
+  const ctx    = canvas.getContext('2d');
+  canvas.width  = COLS * CELL;
+  canvas.height = ROWS * CELL;
+
+  // ── State ────────────────────────────────────────────────────────────────────
+  let maze        = [];
+  let player      = { row: 0, col: 0 };
+  let gameRunning = false;
+  let rafId       = null;
+  let startTime   = null;
+  let finalPrice  = null;
+
+  // ── Maze generation (recursive backtracker / DFS) ────────────────────────────
+  function buildMaze() {
+    maze = Array.from({ length: ROWS }, () =>
+      Array.from({ length: COLS }, () => ({
+        top: true, right: true, bottom: true, left: true,
+        visited: false
+      }))
+    );
+
+    const carve = (r, c) => {
+      maze[r][c].visited = true;
+      const dirs = shuffle([
+        { dr: -1, dc:  0, from: 'top',    to: 'bottom' },
+        { dr:  1, dc:  0, from: 'bottom', to: 'top'    },
+        { dr:  0, dc:  1, from: 'right',  to: 'left'   },
+        { dr:  0, dc: -1, from: 'left',   to: 'right'  },
+      ]);
+      for (const { dr, dc, from, to } of dirs) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && !maze[nr][nc].visited) {
+          maze[r][c][from]   = false;
+          maze[nr][nc][to]   = false;
+          carve(nr, nc);
+        }
+      }
+    };
+
+    carve(0, 0);
+
+    // Open outer entry (top of start) and outer exit (bottom of end)
+    maze[0][0].top                   = false;
+    maze[ROWS-1][COLS-1].bottom      = false;
+  }
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  // ── Drawing ──────────────────────────────────────────────────────────────────
+  const COLOR_BG     = '#0d0d1a';
+  const COLOR_WALL   = '#2a2a5a';
+  const COLOR_START  = 'rgba(79,195,247,0.12)';
+  const COLOR_EXIT   = 'rgba(0,201,167,0.18)';
+  const COLOR_PLAYER = '#4fc3f7';
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Background
+    ctx.fillStyle = COLOR_BG;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Start highlight
+    ctx.fillStyle = COLOR_START;
+    ctx.fillRect(0, 0, CELL, CELL);
+
+    // Exit highlight
+    ctx.fillStyle = COLOR_EXIT;
+    ctx.fillRect((COLS-1)*CELL, (ROWS-1)*CELL, CELL, CELL);
+
+    // Fishing rod at exit
+    ctx.save();
+    ctx.font = `${Math.floor(CELL * 0.72)}px serif`;
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'middle';
+    // glow
+    ctx.shadowColor  = '#00c9a7';
+    ctx.shadowBlur   = 12;
+    ctx.fillText('🎣', (COLS-1)*CELL + CELL/2, (ROWS-1)*CELL + CELL/2);
+    ctx.restore();
+
+    // START label
+    ctx.save();
+    ctx.font         = `bold 9px sans-serif`;
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle    = '#4fc3f7';
+    ctx.fillText('START', CELL/2, CELL/2);
+    ctx.restore();
+
+    // Walls
+    ctx.strokeStyle = COLOR_WALL;
+    ctx.lineWidth   = 2;
+    ctx.lineCap     = 'square';
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const x  = c * CELL;
+        const y  = r * CELL;
+        const cl = maze[r][c];
+
+        if (cl.top)    line(x,        y,        x + CELL, y       );
+        if (cl.right)  line(x + CELL, y,        x + CELL, y + CELL);
+        if (cl.bottom) line(x,        y + CELL, x + CELL, y + CELL);
+        if (cl.left)   line(x,        y,        x,        y + CELL);
+      }
+    }
+
+    // Player
+    const px = player.col * CELL + CELL / 2;
+    const py = player.row * CELL + CELL / 2;
+    const r  = CELL / 2 - 5;
+
+    ctx.save();
+    ctx.shadowColor = '#4fc3f7';
+    ctx.shadowBlur  = 14;
+    ctx.fillStyle   = COLOR_PLAYER;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function line(x1, y1, x2, y2) {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  // ── Price counter ─────────────────────────────────────────────────────────────
+  const priceDisplay = document.getElementById('priceDisplay');
+  const priceBarFill = document.getElementById('priceBarFill');
+
+  function setPrice(val) {
+    const capped = Math.min(val, RETAIL);
+    const pct    = (capped / RETAIL) * 100;
+
+    priceDisplay.textContent = `$${capped.toFixed(2)}`;
+    priceBarFill.style.width = `${pct}%`;
+
+    // Color: green → yellow → red
+    if (pct < 40) {
+      priceBarFill.style.background = '#00c9a7';
+      priceDisplay.style.color      = '#00c9a7';
+    } else if (pct < 70) {
+      priceBarFill.style.background = '#f7b731';
+      priceDisplay.style.color      = '#f7b731';
+    } else {
+      priceBarFill.style.background = '#e94560';
+      priceDisplay.style.color      = '#e94560';
+    }
+  }
+
+  // ── Game loop (rAF) ───────────────────────────────────────────────────────────
+  function loop(ts) {
+    if (!gameRunning) return;
+    if (!startTime) startTime = ts;
+
+    const elapsed = (ts - startTime) / 1000;          // seconds
+    const price   = Math.min((elapsed / RISE_SECS) * RETAIL, RETAIL);
+    setPrice(price);
+
+    draw();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // ── Movement ──────────────────────────────────────────────────────────────────
+  function move(dr, dc) {
+    if (!gameRunning) return;
+
+    const { row: r, col: c } = player;
+    const cell = maze[r][c];
+
+    const blocked =
+      (dr === -1 && cell.top)    ||
+      (dr ===  1 && cell.bottom) ||
+      (dc === -1 && cell.left)   ||
+      (dc ===  1 && cell.right);
+
+    if (blocked) return;
+
+    // Edge case: allow exiting via the open outer entry/exit
+    const nr = r + dr, nc = c + dc;
+    if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return;
+
+    player.row = nr;
+    player.col = nc;
+
+    // Win check
+    if (nr === ROWS - 1 && nc === COLS - 1) {
+      win();
+    }
+  }
+
+  // ── Win ───────────────────────────────────────────────────────────────────────
+  function win() {
+    gameRunning = false;
+    cancelAnimationFrame(rafId);
+
+    const elapsed = (performance.now() - startTime) / 1000;
+    const price   = Math.min((elapsed / RISE_SECS) * RETAIL, RETAIL);
+    finalPrice    = price;
+
+    // One last draw so player sits on exit
+    draw();
+    setPrice(price);
+
+    const savings  = RETAIL - price;
+    const pctOff   = ((savings / RETAIL) * 100).toFixed(0);
+    const code     = `MAZE${pctOff}OFF`;
+
+    const overlay  = document.getElementById('overlay');
+    overlay.innerHTML = `
+      <h2 style="color:#00c9a7">🎣 You got it!</h2>
+      <div class="win-price">$${price.toFixed(2)}</div>
+      <div class="win-savings">
+        You saved <strong style="color:#00c9a7">$${savings.toFixed(2)}</strong>
+        &nbsp;·&nbsp; ${pctOff}% off retail
+      </div>
+      <div class="coupon">
+        <span class="coupon-label">Use at checkout</span>
+        <span class="coupon-code">${code}</span>
+      </div>
+      <button class="btn" onclick="startGame()">Play Again</button>
+    `;
+    overlay.style.display = 'flex';
+  }
+
+  // ── Start / Reset ─────────────────────────────────────────────────────────────
+  function startGame() {
+    cancelAnimationFrame(rafId);
+    player     = { row: 0, col: 0 };
+    startTime  = null;
+    gameRunning = true;
+    finalPrice  = null;
+
+    setPrice(0);
+    buildMaze();
+
+    const overlay = document.getElementById('overlay');
+    overlay.style.display = 'none';
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // ── Keyboard controls ─────────────────────────────────────────────────────────
+  const keyMap = {
+    ArrowUp:    [-1,  0],
+    ArrowDown:  [ 1,  0],
+    ArrowLeft:  [ 0, -1],
+    ArrowRight: [ 0,  1],
+    w: [-1,  0], W: [-1,  0],
+    s: [ 1,  0], S: [ 1,  0],
+    a: [ 0, -1], A: [ 0, -1],
+    d: [ 0,  1], D: [ 0,  1],
+  };
+
+  document.addEventListener('keydown', e => {
+    if (keyMap[e.key]) {
+      e.preventDefault();
+      move(...keyMap[e.key]);
+    }
+  });
+
+  // ── D-pad buttons ─────────────────────────────────────────────────────────────
+  document.getElementById('dUp').addEventListener('click',    () => move(-1,  0));
+  document.getElementById('dDown').addEventListener('click',  () => move( 1,  0));
+  document.getElementById('dLeft').addEventListener('click',  () => move( 0, -1));
+  document.getElementById('dRight').addEventListener('click', () => move( 0,  1));
+
+  // ── Start button ──────────────────────────────────────────────────────────────
+  document.getElementById('startBtn').addEventListener('click', startGame);
+
+  // ── Initial render ────────────────────────────────────────────────────────────
+  buildMaze();
+  draw();
+</script>
+</body>
+</html>
